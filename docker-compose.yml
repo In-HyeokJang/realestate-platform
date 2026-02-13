@@ -1,0 +1,73 @@
+# version: '3.8'  <- 이 줄 삭제 또는 주석 처리
+
+services:
+  # PHP 8.4 + Laravel 애플리케이션
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: realestate-app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+    networks:
+      - realestate-network
+    user: "0:0"  # root 권한으로 실행
+
+  # Nginx 웹서버
+  webserver:
+    image: nginx:alpine
+    container_name: realestate-webserver
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx:/etc/nginx/conf.d
+    networks:
+      - realestate-network
+    depends_on:
+      - app
+
+  # MySQL 8.0 데이터베이스
+  db:
+    image: mysql:8.0
+    container_name: realestate-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: realestate_db
+      MYSQL_USER: realestate_user
+      MYSQL_PASSWORD: secret123
+    ports:
+      - "3306:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks:
+      - realestate-network
+
+  # phpMyAdmin (DB 관리 도구)
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: realestate-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      PMA_USER: realestate_user
+      PMA_PASSWORD: secret123
+    ports:
+      - "8080:80"
+    networks:
+      - realestate-network
+    depends_on:
+      - db
+
+networks:
+  realestate-network:
+    driver: bridge
+
+volumes:
+  dbdata:
+    driver: local
